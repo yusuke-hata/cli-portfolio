@@ -1,0 +1,546 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Ubuntu CLI portofolio</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Ubuntu Mono & Noto Sans Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Mono:wght@400;700&family=Ubuntu+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
+  
+  <style>
+    /* Ubuntu terminal custom fonts, colors, and animations */
+    :root {
+      --ubuntu-bg: #300A24;
+      --ubuntu-header: #2C2C2C;
+      --ubuntu-border: #1A1A1A;
+      --ubuntu-green: #8AE234;
+      --ubuntu-blue: #729FCF;
+      --ubuntu-orange: #E95420;
+      --ubuntu-text: #EEEEEC;
+      --ubuntu-muted: #AEA79F;
+    }
+
+    body {
+      font-family: 'Ubuntu Mono', 'Noto Sans Mono', monospace;
+      background-color: #180512;
+      background-image: radial-gradient(circle at 50% 35%, #4a1237 0%, #160410 100%);
+      color: var(--ubuntu-text);
+      margin: 0;
+      overflow-x: hidden;
+    }
+
+    .terminal-window {
+      background-color: var(--ubuntu-bg);
+      box-shadow: 0 25px 60px -15px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(255, 255, 255, 0.08);
+    }
+
+    .terminal-header {
+      background: linear-gradient(180deg, #3d3c37 0%, #2c2b27 100%);
+      border-bottom: 1px solid #1b1a17;
+    }
+
+    /* Blinking block cursor animation */
+    @keyframes blink {
+      0%, 49% { opacity: 1; }
+      50%, 100% { opacity: 0; }
+    }
+
+    .cursor-block {
+      display: inline-block;
+      width: 0.6em;
+      height: 1.15em;
+      background-color: var(--ubuntu-text);
+      vertical-align: text-bottom;
+      margin-left: 4px;
+      animation: blink 1s step-end infinite;
+    }
+
+    /* Active CLI menu item (inverted highlight) */
+    .cli-option {
+      transition: background-color 0.08s ease, color 0.08s ease;
+    }
+
+    .cli-option.active {
+      background-color: var(--ubuntu-text);
+      color: var(--ubuntu-bg);
+      font-weight: 700;
+    }
+
+    /* Custom scrollbar styling */
+    .terminal-body::-webkit-scrollbar {
+      width: 8px;
+    }
+    .terminal-body::-webkit-scrollbar-track {
+      background: rgba(0, 0, 0, 0.2);
+    }
+    .terminal-body::-webkit-scrollbar-thumb {
+      background: rgba(255, 255, 255, 0.2);
+      border-radius: 4px;
+    }
+    .terminal-body::-webkit-scrollbar-thumb:hover {
+      background: rgba(255, 255, 255, 0.35);
+    }
+
+    /* Hide focus outline on main container while capturing keyboard events */
+    #app-container:focus {
+      outline: none;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-2 sm:p-6 select-none">
+
+  <!-- Focusable main terminal container for capturing keyboard navigation -->
+  <main 
+    id="app-container" 
+    tabindex="0" 
+    aria-label="Ubuntu CLI Portfolio Terminal"
+    class="terminal-window w-full max-w-3xl min-h-[75vh] sm:min-h-[520px] max-h-[90vh] flex flex-col rounded-xl overflow-hidden transition-all"
+  >
+    <!-- Ubuntu-style window title bar -->
+    <header class="terminal-header px-4 py-2.5 flex items-center justify-between shrink-0">
+      <!-- Left spacer with keyboard focus indicator -->
+      <div class="w-16 hidden sm:flex items-center space-x-1.5 text-xs text-gray-400">
+        <span id="focus-indicator" class="inline-block w-2 h-2 rounded-full bg-emerald-400" title="Keyboard Ready"></span>
+      </div>
+
+      <!-- Window title -->
+      <div id="window-title" class="text-sm sm:text-base font-bold tracking-wide text-gray-200 truncate">
+        user@ubuntu: ~
+      </div>
+
+      <!-- Right Ubuntu-style window control buttons -->
+      <div class="flex items-center space-x-2">
+        <span class="w-3.5 h-3.5 rounded-full bg-[#3E3D39] border border-black/40 flex items-center justify-center text-[9px] text-gray-300">─</span>
+        <span class="w-3.5 h-3.5 rounded-full bg-[#3E3D39] border border-black/40 flex items-center justify-center text-[8px] text-gray-300">□</span>
+        <span class="w-3.5 h-3.5 rounded-full bg-[#E95420] border border-black/40 flex items-center justify-center text-[9px] text-white font-bold">×</span>
+      </div>
+    </header>
+
+    <!-- Terminal viewport area -->
+    <section 
+      id="terminal-screen" 
+      class="terminal-body flex-1 p-5 sm:p-8 overflow-y-auto text-base sm:text-lg leading-relaxed flex flex-col justify-between"
+    >
+      <!-- Dynamic screen content rendered via JavaScript -->
+      <div id="terminal-content"></div>
+
+      <!-- Footer keybinding hint (hidden on initial splash screen) -->
+      <div id="terminal-hint" class="hidden mt-8 pt-3 border-t border-white/10 text-xs sm:text-sm text-[#AEA79F] flex flex-wrap items-center justify-between gap-2">
+        <span>[↑/↓] Move cursor &nbsp;&bull;&nbsp; [Return ↩︎] Execute</span>
+        <span class="text-white/40 hidden sm:inline">Ubuntu 24.04 LTS tty1</span>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    /**
+     * ============================================================================
+     * PORTFOLIO_CONFIG (Customizable Portfolio Data)
+     * ----------------------------------------------------------------------------
+     * Edit the properties below to update your profile, namecard URL, project list,
+     * and social media links across the terminal interface.
+     * ============================================================================
+     */
+    const PORTFOLIO_CONFIG = {
+      // Username and hostname displayed in the terminal prompt
+      username: 'user',
+      hostname: 'ubuntu',
+
+      // Initial boot / splash message
+      splashMessage: 'Hello! Press “Return” key.',
+
+      // [about] Bulleted profile information items
+      aboutItems: [
+        'Name       : N/A',
+        'Role       : N/A',
+        'Location   : N/A',
+        'Skills     : N/A',
+        'Experience : N/A',
+        'Interests  : N/A'
+      ],
+
+      // [about] External URL opened when selecting "namecard"
+      namecardUrl: 'https://example.com',
+
+      // [works] Bulleted project list items
+      worksItems: [
+        {
+          title: 'title1',
+          description: 'desc1'
+        },
+        {
+          title: 'title2',
+          description: 'desc2'
+        }
+      ],
+
+      // [social] External social links (opened in a new tab/window upon pressing Return)
+      socialLinks: [
+        {
+          label: 'instagram',
+          url: 'https://www.instagram.com/'
+        },
+        {
+          label: 'LinkedIn',
+          url: 'https://www.linkedin.com/'
+        },
+       {
+          label: 'Github',
+          url: 'https://github.com/'
+        },
+        {
+          label: 'Buy Me a Coffee',
+          url: 'https://buymeacoffee.com/'
+        }
+      ]
+    };
+
+    /**
+     * ============================================================================
+     * Application State & Screen Navigation Logic
+     * ============================================================================
+     */
+    const STATE = {
+      SPLASH: 'splash',
+      HOME: 'home',
+      ABOUT: 'about',
+      WORKS: 'works',
+      SOCIAL: 'social'
+    };
+
+    // Current active screen state and highlighted option index
+    let currentScreen = STATE.SPLASH;
+    let selectedIndex = 0;
+
+    // Cached DOM element references
+    const appContainer = document.getElementById('app-container');
+    const terminalContent = document.getElementById('terminal-content');
+    const terminalHint = document.getElementById('terminal-hint');
+    const windowTitle = document.getElementById('window-title');
+    const focusIndicator = document.getElementById('focus-indicator');
+
+    /**
+     * Escape special HTML characters to ensure safe text rendering
+     */
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    /**
+     * Generate Ubuntu-style command prompt HTML
+     * Example: user@ubuntu:~$ ls
+     */
+    function createPromptHtml(path = '~', command = '') {
+      const userHost = `${escapeHtml(PORTFOLIO_CONFIG.username)}@${escapeHtml(PORTFOLIO_CONFIG.hostname)}`;
+      return `
+        <div class="mb-4 break-all">
+          <span class="font-bold text-[#8AE234]">${userHost}</span><span class="text-white">:</span><span class="font-bold text-[#729FCF]">${escapeHtml(path)}</span><span class="text-white">$</span>
+          <span class="ml-2 text-white">${escapeHtml(command)}</span>
+        </div>
+      `;
+    }
+
+    /**
+     * Return selectable menu options for the currently active screen
+     */
+    function getSelectableOptions() {
+      switch (currentScreen) {
+        case STATE.SPLASH:
+          return [];
+        case STATE.HOME:
+          return [
+            { label: 'about', action: () => navigateTo(STATE.ABOUT) },
+            { label: 'works', action: () => navigateTo(STATE.WORKS) },
+            { label: 'social', action: () => navigateTo(STATE.SOCIAL) }
+          ];
+        case STATE.ABOUT:
+          return [
+            { label: 'namecard', action: () => openExternalLink(PORTFOLIO_CONFIG.namecardUrl) },
+            { label: '<Back to home>', action: () => navigateTo(STATE.HOME, 0) }
+          ];
+        case STATE.WORKS:
+          return [
+            { label: '<Back to home>', action: () => navigateTo(STATE.HOME, 1) }
+          ];
+        case STATE.SOCIAL:
+          return [
+            ...PORTFOLIO_CONFIG.socialLinks.map((item) => ({
+              label: item.label,
+              url: item.url,
+              action: () => openExternalLink(item.url)
+            })),
+            { label: '<Back to home>', action: () => navigateTo(STATE.HOME, 2) }
+          ];
+        default:
+          return [];
+      }
+    }
+
+    /**
+     * Transition to a target screen and re-render the terminal view
+     * @param {string} nextScreen Target screen state identifier
+     * @param {number} initialCursorIndex Initial cursor position (defaults to 0)
+     */
+    function navigateTo(nextScreen, initialCursorIndex = 0) {
+      currentScreen = nextScreen;
+      selectedIndex = initialCursorIndex;
+      render();
+    }
+
+    /**
+     * Safely open an external URL in a new browser window/tab
+     * @param {string} url Target URL to open
+     */
+    function openExternalLink(url) {
+      try {
+        window.open(url, '_blank', 'noopener,noreferrer');
+      } catch (err) {
+        console.error('Failed to open external URL:', err);
+      }
+    }
+
+    /**
+     * Generate HTML markup for selectable menu items
+     */
+    function renderSelectableListHtml(options, showBullet = true) {
+      return `
+        <ul class="space-y-1.5 mt-2">
+          ${options.map((opt, idx) => {
+            const isSelected = idx === selectedIndex;
+            const prefix = isSelected ? '&gt;' : (showBullet ? '&bull;' : '&nbsp;');
+            const activeClass = isSelected ? 'active' : 'text-[#EEEEEC] hover:bg-white/10';
+            const cursorHtml = isSelected ? '<span class="cursor-block"></span>' : '';
+
+            return `
+              <li>
+                <div 
+                  role="button"
+                  data-option-index="${idx}"
+                  class="cli-option inline-flex items-center px-2 py-0.5 rounded cursor-pointer ${activeClass}"
+                >
+                  <span class="mr-2 font-bold">${prefix}</span>
+                  <span>${escapeHtml(opt.label)}</span>
+                </div>${cursorHtml}
+              </li>
+            `;
+          }).join('')}
+        </ul>
+      `;
+    }
+
+    /**
+     * Render the active screen inside the terminal viewport
+     */
+    function render() {
+      const userHost = `${PORTFOLIO_CONFIG.username}@${PORTFOLIO_CONFIG.hostname}`;
+
+      // 1. Initial Splash Screen: Display ONLY "Hello! Press “Return” key." with blinking cursor
+      if (currentScreen === STATE.SPLASH) {
+        windowTitle.textContent = `${userHost}: ~`;
+        terminalHint.classList.add('hidden');
+        terminalContent.innerHTML = `
+          <div class="pt-1">
+            <p 
+              id="splash-trigger" 
+              class="text-lg sm:text-xl tracking-wide text-[#EEEEEC] cursor-pointer inline-block"
+              title="Press Return key or Click"
+            >${escapeHtml(PORTFOLIO_CONFIG.splashMessage)}<span class="cursor-block"></span></p>
+          </div>
+        `;
+
+        // Allow optional click/tap fallback on the splash message to advance to Home
+        const splashTrigger = document.getElementById('splash-trigger');
+        if (splashTrigger) {
+          splashTrigger.addEventListener('click', () => navigateTo(STATE.HOME));
+        }
+        return;
+      }
+
+      // Show footer keybinding hint on all screens after the splash screen
+      terminalHint.classList.remove('hidden');
+      const options = getSelectableOptions();
+
+      // 2. Home Screen: Selectable bulleted list (about / works / social)
+      if (currentScreen === STATE.HOME) {
+        windowTitle.textContent = `${userHost}: ~`;
+        terminalContent.innerHTML = `
+          <div>
+            ${createPromptHtml('~', 'ls ./portfolio')}
+            ${renderSelectableListHtml(options, true)}
+          </div>
+        `;
+      }
+
+      // 3. About Screen: Bulleted profile info + selectable "namecard" and "<Back to home>"
+      else if (currentScreen === STATE.ABOUT) {
+        windowTitle.textContent = `${userHost}: ~/about`;
+        const profileListHtml = PORTFOLIO_CONFIG.aboutItems.map((line) => `
+          <li class="flex items-start text-[#EEEEEC]">
+            <span class="text-[#8AE234] mr-2.5 shrink-0">&bull;</span>
+            <span class="break-words">${escapeHtml(line)}</span>
+          </li>
+        `).join('');
+
+        terminalContent.innerHTML = `
+          <div>
+            ${createPromptHtml('~/about', 'cat profile.txt')}
+            <ul class="space-y-2 mb-6 pl-1">
+              ${profileListHtml}
+            </ul>
+            <div class="pt-2">
+              ${renderSelectableListHtml(options, false)}
+            </div>
+          </div>
+        `;
+      }
+
+      // 4. Works Screen: Bulleted project list + selectable "<Back to home>"
+      else if (currentScreen === STATE.WORKS) {
+        windowTitle.textContent = `${userHost}: ~/works`;
+        const worksListHtml = PORTFOLIO_CONFIG.worksItems.map((work) => `
+          <li class="flex items-start text-[#EEEEEC]">
+            <span class="text-[#8AE234] mr-2.5 shrink-0">&bull;</span>
+            <div>
+              <span class="font-bold text-[#729FCF]">${escapeHtml(work.title)}</span>
+              <p class="text-sm sm:text-base text-[#D3D7CF] mt-0.5">${escapeHtml(work.description)}</p>
+            </div>
+          </li>
+        `).join('');
+
+        terminalContent.innerHTML = `
+          <div>
+            ${createPromptHtml('~/works', 'cat projects.txt')}
+            <ul class="space-y-3.5 mb-6 pl-1">
+              ${worksListHtml}
+            </ul>
+            <div class="pt-2">
+              ${renderSelectableListHtml(options, false)}
+            </div>
+          </div>
+        `;
+      }
+
+      // 5. Social Screen: Selectable list (instagram, LinkedIn, <Back to home>)
+      else if (currentScreen === STATE.SOCIAL) {
+        windowTitle.textContent = `${userHost}: ~/social`;
+        terminalContent.innerHTML = `
+          <div>
+            ${createPromptHtml('~/social', 'ls -l links')}
+            ${renderSelectableListHtml(options, true)}
+          </div>
+        `;
+      }
+
+      // Bind optional mouse hover & click events for fallback pointer support
+      bindMouseOptionEvents(options);
+    }
+
+    /**
+     * Attach optional mouse hover (cursor highlight) and click (execute) handlers
+     */
+    function bindMouseOptionEvents(options) {
+      const optionElements = terminalContent.querySelectorAll('[data-option-index]');
+      optionElements.forEach((el) => {
+        const idx = Number(el.getAttribute('data-option-index'));
+
+        // Move highlight cursor when hovering over an option
+        el.addEventListener('mouseenter', () => {
+          if (selectedIndex !== idx) {
+            selectedIndex = idx;
+            render();
+          }
+        });
+
+        // Execute option action when clicked
+        el.addEventListener('click', (e) => {
+          e.stopPropagation();
+          selectedIndex = idx;
+          if (options[selectedIndex] && typeof options[selectedIndex].action === 'function') {
+            options[selectedIndex].action();
+          }
+        });
+      });
+    }
+
+    /**
+     * Primary keyboard navigation handler
+     * ArrowUp / ArrowDown moves the cursor; Enter (Return) executes the selected item
+     */
+    function handleKeyDown(event) {
+      // On the initial splash screen, only Return (Enter) transitions to the Home menu
+      if (currentScreen === STATE.SPLASH) {
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          navigateTo(STATE.HOME, 0);
+        }
+        return;
+      }
+
+      const options = getSelectableOptions();
+      if (options.length === 0) return;
+
+      if (event.key === 'ArrowUp') {
+        event.preventDefault();
+        selectedIndex = (selectedIndex - 1 + options.length) % options.length;
+        render();
+      } else if (event.key === 'ArrowDown') {
+        event.preventDefault();
+        selectedIndex = (selectedIndex + 1) % options.length;
+        render();
+      } else if (event.key === 'Enter') {
+        event.preventDefault();
+        const targetOption = options[selectedIndex];
+        if (targetOption && typeof targetOption.action === 'function') {
+          targetOption.action();
+        }
+      }
+    }
+
+    /**
+     * Focus management helper to ensure reliable keyboard input inside preview iframes
+     */
+    function ensureTerminalFocus() {
+      if (document.activeElement !== appContainer) {
+        appContainer.focus({ preventScroll: true });
+      }
+    }
+
+    function updateFocusIndicator(isFocused) {
+      if (!focusIndicator) return;
+      if (isFocused) {
+        focusIndicator.classList.remove('bg-gray-500');
+        focusIndicator.classList.add('bg-emerald-400');
+      } else {
+        focusIndicator.classList.remove('bg-emerald-400');
+        focusIndicator.classList.add('bg-gray-500');
+      }
+    }
+
+    // Global event listeners for keyboard navigation and focus restoration
+    window.addEventListener('keydown', handleKeyDown);
+    document.addEventListener('click', ensureTerminalFocus);
+
+    appContainer.addEventListener('focus', () => updateFocusIndicator(true));
+    appContainer.addEventListener('blur', () => updateFocusIndicator(false));
+
+    // Initialize terminal view on page load
+    window.addEventListener('DOMContentLoaded', () => {
+      render();
+      ensureTerminalFocus();
+    });
+
+    window.onload = () => {
+      ensureTerminalFocus();
+    };
+  </script>
+</body>
+</html>
